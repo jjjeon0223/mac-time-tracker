@@ -1,12 +1,12 @@
-import { useState, useMemo } from 'react';
+import { useState } from 'react';
 import { StatsOverview } from './StatsOverview';
 import { ActivityChart } from './ActivityChart';
 import { AppUsageList } from './AppUsageList';
 import { WebsiteList } from './WebsiteList';
-import { Clock, Calendar, TrendingUp, Activity, BarChart3 } from 'lucide-react';
+import { Clock, Calendar, TrendingUp, Activity, BarChart3, Loader2 } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
 import { motion } from 'motion/react';
-import { generateMockData } from './mockData';
+import { useTracking } from '../hooks/useTracking';
 
 interface TimeTrackingDashboardProps {
   currentTime: Date;
@@ -15,7 +15,7 @@ interface TimeTrackingDashboardProps {
 
 export function TimeTrackingDashboard({ currentTime, onNavigate }: TimeTrackingDashboardProps) {
   const [selectedDate, setSelectedDate] = useState(new Date());
-  const mockData = useMemo(() => generateMockData(), []);
+  const { data: trackingData, loading, error, isElectron } = useTracking(selectedDate);
 
   const formatTime = (date: Date) => {
     return date.toLocaleTimeString('en-US', { 
@@ -90,48 +90,77 @@ export function TimeTrackingDashboard({ currentTime, onNavigate }: TimeTrackingD
           </div>
         </motion.header>
 
-        {/* Stats Overview */}
-        <StatsOverview data={mockData} />
+        {/* Loading State */}
+        {loading && (
+          <div className="flex items-center justify-center py-12">
+            <Loader2 className="w-8 h-8 animate-spin text-white/40" />
+          </div>
+        )}
 
-        {/* Main Content Tabs */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.2 }}
-        >
-          <Tabs defaultValue="overview" className="mt-8">
-            <TabsList className="bg-white/[0.02] border border-white/[0.08] mb-8">
-              <TabsTrigger value="overview" className="data-[state=active]:bg-white/[0.08]">
-                <Activity className="w-4 h-4 mr-2" />
-                Overview
-              </TabsTrigger>
-              <TabsTrigger value="apps" className="data-[state=active]:bg-white/[0.08]">
-                <TrendingUp className="w-4 h-4 mr-2" />
-                Applications
-              </TabsTrigger>
-              <TabsTrigger value="websites" className="data-[state=active]:bg-white/[0.08]">
-                <Calendar className="w-4 h-4 mr-2" />
-                Websites
-              </TabsTrigger>
-            </TabsList>
+        {/* Error State */}
+        {error && !loading && (
+          <div className="bg-white/[0.02] border border-white/[0.08] rounded-lg p-6 text-center">
+            <p className="text-white/60">Error loading tracking data</p>
+            <p className="text-white/40 text-sm mt-2">Using sample data for demonstration</p>
+          </div>
+        )}
 
-            <TabsContent value="overview" className="space-y-6">
-              <ActivityChart data={mockData.hourlyActivity} />
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <AppUsageList apps={mockData.apps.slice(0, 5)} title="Top Applications" />
-                <WebsiteList websites={mockData.websites.slice(0, 5)} title="Top Websites" />
+        {/* Data Display */}
+        {trackingData && !loading && (
+          <>
+            {/* Mode Indicator */}
+            {!isElectron && (
+              <div className="mb-4 bg-white/[0.02] border border-white/[0.08] rounded-lg p-3 text-center">
+                <p className="text-white/40 text-sm">
+                  Running in browser mode with sample data. Run as Electron app for real tracking.
+                </p>
               </div>
-            </TabsContent>
+            )}
 
-            <TabsContent value="apps">
-              <AppUsageList apps={mockData.apps} title="All Applications" showAll />
-            </TabsContent>
+            {/* Stats Overview */}
+            <StatsOverview data={trackingData} />
 
-            <TabsContent value="websites">
-              <WebsiteList websites={mockData.websites} title="All Websites" showAll />
-            </TabsContent>
-          </Tabs>
-        </motion.div>
+            {/* Main Content Tabs */}
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, delay: 0.2 }}
+            >
+              <Tabs defaultValue="overview" className="mt-8">
+                <TabsList className="bg-white/[0.02] border border-white/[0.08] mb-8">
+                  <TabsTrigger value="overview" className="data-[state=active]:bg-white/[0.08]">
+                    <Activity className="w-4 h-4 mr-2" />
+                    Overview
+                  </TabsTrigger>
+                  <TabsTrigger value="apps" className="data-[state=active]:bg-white/[0.08]">
+                    <TrendingUp className="w-4 h-4 mr-2" />
+                    Applications
+                  </TabsTrigger>
+                  <TabsTrigger value="websites" className="data-[state=active]:bg-white/[0.08]">
+                    <Calendar className="w-4 h-4 mr-2" />
+                    Websites
+                  </TabsTrigger>
+                </TabsList>
+
+                <TabsContent value="overview" className="space-y-6">
+                  <ActivityChart data={trackingData.hourlyActivity} />
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <AppUsageList apps={trackingData.apps.slice(0, 5)} title="Top Applications" />
+                    <WebsiteList websites={trackingData.websites.slice(0, 5)} title="Top Websites" />
+                  </div>
+                </TabsContent>
+
+                <TabsContent value="apps">
+                  <AppUsageList apps={trackingData.apps} title="All Applications" showAll />
+                </TabsContent>
+
+                <TabsContent value="websites">
+                  <WebsiteList websites={trackingData.websites} title="All Websites" showAll />
+                </TabsContent>
+              </Tabs>
+            </motion.div>
+          </>
+        )}
       </div>
     </div>
   );
